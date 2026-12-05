@@ -1,0 +1,503 @@
+=== TERM IN TEXT: RVT-2 or 3D Diffuser Actor
+EXPLANATION: Two existing 3D imitation-learning policies. HAMSTER tests that its drawn path helps either one.
+
+RVT-2 (NVIDIA, 2024) is the upgrade of RVT, which is explained in the RACER section. Same idea: render the 3D scene from virtual cameras and draw heatmaps of where the gripper should go. RVT-2 first finds the rough area, then zooms in for a precise position. On the RLBench benchmark it raised success from 65% to 82% and trains about 6× faster.
+
+3D Diffuser Actor (CoRL 2024) produces the gripper’s poses by diffusion: it starts from random noise and refines it step by step into a sequence of poses, guided by 3D features of the scene.
+
+In HAMSTER, the VLM’s path is drawn onto these policies’ input images. For RVT-2 the instruction text is removed, since the path already says where to go.
+
+=== TERM IN TEXT: diffusion transformer
+EXPLANATION: A diffusion transformer (DiT) is a diffusion policy, like the one in Scaling Up, whose network is a transformer. It starts from random noise and refines it into a short sequence of actions.
+
+In this paper it plays the low-level executor role (see the comment on "Executors" in PaLM-E).
+
+=== TERM IN TEXT: SimplerEnv
+EXPLANATION: SimplerEnv is a set of simulated scenes built to match real robot setups. Policies trained on real robot data are tested there instead of on real hardware, because the simulated scores track the real ones closely.
+
+=== TERM IN TEXT: value functions
+EXPLANATION: A number between 0 and 1: how likely is this skill to succeed if I try it now?
+
+=== TERM IN TEXT: Training on many kinds of data
+EXPLANATION: This is co-training. π0.5 learns from robot data in about 100 homes, data from other robot types, lab data, web image-and-text data, and recordings of people speaking subtask instructions. Removing the other-robot data drops performance from about 78% to about 40–54%.
+
+=== TERM IN TEXT: not grounded
+EXPLANATION: LLM has never seen this robot or this room. Ask it “I spilled my drink, can you help?” and it may say “use a vacuum cleaner”, which is not the available skill robot have (pick up sponge).
+
+=== TERM IN TEXT: Inputs and outputs
+EXPLANATION: CLIP
+
+=== TERM IN TEXT: deliberately disturbed
+EXPLANATION: At key moments such as just before grasping, the expert’s action is pushed off target so the grasp misses. The recording then continues with the correct recovery. This gives examples of “mistake, then fix” without a human doing it.
+
+=== TERM IN TEXT: DrQ-v2
+EXPLANATION: DrQ-v2 is a standard RL algorithm for learning from camera images. On its own, without the LLM plan and motion planner, it scored 0% on every multi-stage task in this paper.
+
+=== TERM IN TEXT: not automatic
+EXPLANATION: In the simulated tabletop, the scene descriptions come from scripts that read the simulator’s true state.
+In the kitchen, a human types what objects are visible.
+The robot’s questions (active feedback) are always answered by a human. The authors chose this on purpose (Section 3.2), so a vision model that answers questions (VQA) was never tested.
+
+=== TERM IN TEXT: A low-level skill policy
+EXPLANATION: Pick up the coke
+
+=== TERM IN TEXT: multiplied
+EXPLANATION: Multiplying means both conditions must hold. A skill that is useful but impossible (0.30 × 0.05) loses to one that is slightly less useful but possible (0.20 × 0.90).
+
+=== TERM IN TEXT: Isaac Sim
+EXPLANATION: Isaac Sim is NVIDIA's physics simulator. SHRIMP uses it only as a preview screen for the human, not to train anything.
+
+=== TERM IN TEXT: heatmap
+EXPLANATION: A heatmap gives a score to every pixel of the image. The highest-scoring pixel is chosen.
+
+Example: for "pick up the red block", the pixels on the red block glow brightest.
+
+Watch out for the name: the CLIPort and Transporter papers call these heatmaps "affordance" maps. SayCan uses "affordance" differently, to mean one success probability per skill, not one score per pixel.
+
+RVT (RACER) and RVT-2 (HAMSTER) use the same per-pixel heatmap idea, drawn on virtual camera views.
+
+=== TERM IN TEXT: Few shot prompting
+EXPLANATION: Few-shot prompting means the LLM is not retrained at all. Instead, a handful of worked examples are pasted at the top of the prompt, and the LLM copies their pattern for the new task.
+Example prompt: "Human: put the red block in the blue bowl. Robot: pick up red block and place it in blue bowl. Success: True. Robot: done." followed by the new instruction. The LLM continues in the same style.
+
+=== TERM IN TEXT: AIT* motion planner
+EXPLANATION: AIT* (Adaptively Informed Trees) is a classical, non-learned motion planner. Like RRT in Scaling Up, it explores possible arm positions until it finds a collision-free path. It is faster because it uses an estimate of which directions lead towards the goal.
+
+Same tool, different names: classical motion planner (SayCan), RRT (Scaling Up), AIT* (PSL), motion planner between keyframes (RACER).
+
+Not to be confused with inverse kinematics (SHRIMP). IK gives the joint angles for one hand position. A motion planner gives a whole collision-free path.
+
+=== TERM IN TEXT: The LLM (InstructGPT or PaLM)
+EXPLANATION: Every paper here has a part that decides WHAT to do next but never moves the motors. The papers give it different names:
+Inner Monologue, SayCan, Scaling Up, PSL: "LLM" or "planner"
+PaLM-E: "planner"
+HAMSTER: "VLM" or "high-level model"
+RACER: "supervisor"
+π0.5: "high-level step" (the same network as the low-level part)
+ThinkAct: "reasoning model"
+SHRIMP: "LLM" (GPT-5.1)
+
+Example: given "clean up the spill", each of them produces something like "find a sponge". Only the format differs: a skill name, a sentence, or a path drawn on the image.
+
+InstructGPT is OpenAI's GPT-3 tuned to follow instructions. PaLM is Google's LLM.
+
+=== TERM IN TEXT: people giving spoken subtask instructions
+EXPLANATION: An expert watches the robot and says what it should do next (“now pick up the shirt”). These recordings teach the high-level step. They are only about 11% of that data but removing them drops performance clearly.
+
+=== TERM IN TEXT: Qwen2.5-VL 7B
+EXPLANATION: Qwen2.5-VL is Alibaba's open-source VLM, with 7 billion parameters. ThinkAct trains it further with RL to reason before planning. In this paper it plays the planner role.
+
+=== TERM IN TEXT: workload
+EXPLANATION: Measured with NASA-TLX, a standard questionnaire where people rate how mentally demanding, frustrating and effortful a task felt. Higher means more workload.
+
+=== TERM IN TEXT: hierarchical plan
+EXPLANATION: Two levels. Example: high level “pick(bowl)”, which expands to low level “move_to_pose(above bowl), grasp(bowl), move_to_pose(lift height)”. Each low-level step has numbers such as a target position that the user can change.
+
+=== TERM IN TEXT: force or rotation
+EXPLANATION: Example: for “twist the lid off the jar”, a 2D path can show where to put the gripper but not that it must turn 90 degrees or how hard to grip.
+
+=== TERM IN TEXT: 3D gripper pose
+EXPLANATION: A pose is a position plus an orientation: where the gripper should be in 3D and which way it should point. RVT predicts one key pose at a time (a keyframe), not continuous motion.
+
+=== TERM IN TEXT: moving objects
+EXPLANATION: These are called dynamic tasks, for example catching a ball or wiping while the table moves. A motion planner computes a path once for a still scene, so it cannot keep up.
+
+=== TERM IN TEXT: TAMP
+EXPLANATION: TAMP stands for task and motion planning: classical software that plans both the order of actions and the exact arm motions.
+
+=== TERM IN TEXT: every 75 steps
+EXPLANATION: The authors call this slow thinking, fast control. Reasoning is slow, so it runs occasionally. The action model runs every step so the robot stays responsive.
+
+=== TERM IN TEXT: action expert
+EXPLANATION: The action expert is a smaller part of the network (300 million parameters) specialised in producing continuous motion. It reads what the main model has understood and outputs actions, 50 at a time, executed at 50 per second.
+
+=== TERM IN TEXT: contact-rich
+EXPLANATION: Contact-rich means the robot must press, push or slide against objects with the right force and alignment. Example: screwing a nut onto a peg, or inserting a plug. Small errors make it fail, so these are hard to script.
+
+=== TERM IN TEXT: Expert demonstrations in the RLBench simulator
+EXPLANATION: RLBench is a simulator benchmark of about 100 tabletop tasks on a Franka arm, such as opening a drawer or stacking cups. HAMSTER uses it too.
+
+Its demonstrations are produced automatically by a scripted motion planner, not by a human. "Expert" just means "does the task correctly". In SayCan the expert is a human teleoperator.
+
+Different names, same thing: demonstration, demo, episode, trajectory. Each is one recorded attempt at a task: images plus actions, from start to end.
+
+=== TERM IN TEXT: Interactive Language
+EXPLANATION: Interactive Language is a tabletop robot policy that pushes blocks around following short commands like “push the red star to the left”. Before PaLM-E, a human had to type these commands one by one in real time for long tasks. PaLM-E replaces him
+
+=== TERM IN TEXT: affordance
+EXPLANATION: Something cannot be done is consider to be able to be done, vice versa.
+
+=== TERM IN TEXT: tree of subtasks
+EXPLANATION: Example from the paper, “send the package for return”: open the mailbox, put the package inside, close the mailbox, raise the flag. Each subtask can be broken down further, which forms a tree. The flag step comes from the LLM’s common sense.
+
+=== TERM IN TEXT: Active scene description
+EXPLANATION: Active means the LLM decides it needs information and asks for it.
+
+Example: Robot: "Which drink do you want?" Human: "The coke." The question and answer are both added to the prompt.
+
+RACER's future work, "let the robot ask clarifying questions", is the same idea under a different name.
+
+=== TERM IN TEXT: task progress
+EXPLANATION: π0.5 reports task progress, not just success or failure: the share of the task's steps completed.
+
+Example: in "put the items in the drawer", putting away 3 of 4 items scores about 75%, even though the full task failed. This makes its numbers look higher than a plain success rate would.
+
+=== TERM IN TEXT: procedural generation
+EXPLANATION: Procedural generation means creating objects automatically from rules, for example generating thousands of mugs with random sizes, handle shapes and colours instead of modelling each by hand.
+
+=== TERM IN TEXT: LIBERO
+EXPLANATION: LIBERO is a simulated benchmark of household manipulation tasks grouped by difficulty, including a long-horizon set.
+
+=== TERM IN TEXT: visual plan
+EXPLANATION: This is the same kind of thing as HAMSTER's "2D path": a few points on the image showing where the gripper should travel. The papers also call it a visual trajectory or a trajectory sketch.
+
+The difference: HAMSTER draws the path onto the image the policy sees. ThinkAct compresses it into a latent vector that the action model reads.
+
+=== TERM IN TEXT: reward design
+EXPLANATION: In reinforcement learning someone must write a reward function that says how good each outcome is. Example for “open the drawer”: reward = how many centimetres the drawer is open. Writing these by hand for every task is slow and error-prone, and this paper avoids it.
+
+=== TERM IN TEXT: Multimodal sentences
+EXPLANATION: An image encoder turns a picture into a short sequence of number vectors that have the same shape as word vectors, so the language model can read them like words.
+Example prompt: “Q: What happened between <img1> and <img2>?” where <img1> and <img2> are two camera frames. The model answers in normal text.
+
+=== TERM IN TEXT: Distilling down
+EXPLANATION: Distilling means training a smaller or faster student model to copy a bigger or slower teacher. Here the teacher is the whole LLM-plus-planner pipeline, and the student is one neural network policy that runs on its own.
+
+=== TERM IN TEXT: reinforcement learning
+EXPLANATION: 1 for success and 0 for failure, and learns which situations lead to success.
+
+=== TERM IN TEXT: chunk of 50 smooth motions
+EXPLANATION: An action chunk is a batch of future movements predicted at once instead of one at a time. Here it is 50 actions, about one second of motion at 50 per second.
+
+Example: one chunk could be "reach forward, slow down, close the hand on the pillow".
+
+Scaling Up's diffusion policy also outputs a short action sequence. RACER's RVT outputs just one keyframe at a time instead.
+
+=== TERM IN TEXT: NutAssembly
+EXPLANATION: NutAssembly is a standard task from the robosuite simulator: pick up a nut and slide it onto the matching peg. It needs precise alignment, so it is a typical contact-rich test.
+
+=== TERM IN TEXT: 3D policies
+EXPLANATION: A 3D policy uses depth cameras to build a 3D picture of the scene, which makes it precise about where things are. Example: RVT-2 can insert a plug into a socket after only 10 demonstrations, but fails if you call the plug “the charger”.
+
+=== TERM IN TEXT: π0
+EXPLANATION: π0 is the same company’s earlier VLA. π0.5 keeps its design and adds the text subtask step and the wider training data. π0 follows language instructions much less reliably.
+
+=== TERM IN TEXT: MT-Opt
+EXPLANATION: MT-Opt is an earlier Google method for multi-task reinforcement learning on real robots. SayCan reuses it to learn the value functions.
+
+=== TERM IN TEXT: skill library
+EXPLANATION: A skill library is a fixed set of ready-made skills, each with a name, like SayCan’s 551 skills. Building one for contact-rich tasks requires a lot of engineering.
+
+=== TERM IN TEXT: (region, stop condition)
+EXPLANATION: Example for a nut-assembly task: (“silver nut”, grasp), (“silver peg”, place), (“gold nut”, grasp), (“gold peg”, place). Each pair says where to go and how to know that stage is finished.
+
+=== TERM IN TEXT: long-horizon
+EXPLANATION: Long-horizon means the task needs many steps in the right order. “Bring me the rice chips from the drawer” needs: go to the drawers, open the top drawer, pick up the chips, close the drawer, bring them to the user, put them down.
+
+=== TERM IN TEXT: 2D path
+EXPLANATION: A path is a short list of points on the image, about 2 to 5, each with “open” or “close”. Example for “put the carrot in the bowl”: start above the carrot, close the gripper, move over the bowl, open the gripper.
+
+=== TERM IN TEXT: language-conditioned policy
+EXPLANATION: A policy that takes an instruction as input along with the camera image, so the same network does different tasks depending on what you tell it. Example: the same model handles “open the mailbox” and “put the package in the mailbox”.
+
+=== TERM IN TEXT: 80% / 59% / 77%
+EXPLANATION: These are three long-horizon block-pushing tasks in the Language-Table simulator, for example "sort the blocks by colour into corners".
+
+The low-level policy alone scores 0% / 0% / 37.5% because it only understands short commands like "push the red star left". PaLM-E breaks the long goal into such commands.
+
+=== TERM IN TEXT: Open X-Embodiment
+EXPLANATION: Open X-Embodiment (OXE) is a large public collection of robot demonstrations from many labs and many different robot arms, used to pre-train general robot policies.
+
+=== TERM IN TEXT: 8.9% is robot data
+EXPLANATION: This is called co-training: one model trained on a mix of tasks. The finding is that the web data helps robot planning. With only 1% of the robot data, TAMP planning success rose from 30.6% to 74.1% when web data was added.
+
+=== TERM IN TEXT: finds the named region
+EXPLANATION: It uses SAM (Segment Anything Model), a vision model that outlines objects in an image, plus a depth camera to get the object’s 3D position.
+
+=== TERM IN TEXT: rich language
+EXPLANATION: Rich language explains what went wrong, how to fix it and what should happen next. Example: “The gripper missed the drawer handle and is too far left; move right about 2 cm and close the gripper; the handle should then be held.” Simple language would only say “grab the handle”.
+
+=== TERM IN TEXT: only plan what the low-level policy can do
+EXPLANATION: The authors’ example: if the low-level policy cannot peel a banana, PaLM-E cannot make the robot peel a banana, however good its plan is.
+
+=== TERM IN TEXT: user study with 35 people
+EXPLANATION: Within-subjects design: every participant tried all three versions (no plan, plan shown, plan editable) on three kitchen tasks, so each person is compared with themselves.
+
+=== TERM IN TEXT: OpenVLA
+EXPLANATION: OpenVLA is an open-source single VLA trained on about 970,000 robot demonstrations. It is the main comparison HAMSTER is trying to beat.
+
+=== TERM IN TEXT: tested offline
+EXPLANATION: Offline means on recorded images, not while the robot was running. So PaLM-E can detect failures (about 91% F1 score) but the paper does not show it doing this live inside the control loop.
+
+=== TERM IN TEXT: open-loop
+EXPLANATION: Stop by human when they see its done.
+
+=== TERM IN TEXT: LLaVA-NeXT-8B
+EXPLANATION: LLaVA-NeXT is an open-source VLM. This version is built on the 8-billion-parameter Llama 3 language model. RACER fine-tunes it to act as the supervisor (the planner role).
+
+GPT-4-turbo writes RACER's training labels, but this smaller model is what runs on the robot.
+
+=== TERM IN TEXT: inverse kinematics
+EXPLANATION: Inverse kinematics (IK) calculates which angle each joint of the arm needs so the hand ends up at a target position and orientation.
+
+=== TERM IN TEXT: re-prompts the LLM
+EXPLANATION: There are two ways to fix a plan:
+Re-prompting: write a new or corrected request, e.g. "pour more slowly and use the left hand". The LLM writes a whole new plan, which may change other parts too.
+Direct editing: change the primitives or their numbers yourself, e.g. change a target height from 10 cm to 15 cm. Nothing else changes, and the LLM never sees the edit.
+
+=== TERM IN TEXT: Python function
+EXPLANATION: Example the LLM might write for “open the drawer”: return drawer_joint_position > 0.1. It reads exact values from the simulator, which is only possible in simulation.
+
+=== TERM IN TEXT: Passive scene description
+EXPLANATION: Passive means the information is added to the prompt automatically after every step, without the LLM asking for it.
+
+Example: "Scene: coke can, apple, sponge." Or for progress: "Blocks in the bowl: red, blue."
+
+Where it comes from: in the simulator, a script reads the true scene. In the real kitchen, a human types it.
+
+=== TERM IN TEXT: diffusion policy
+EXPLANATION: A diffusion policy generates robot actions the way image generators like Stable Diffusion generate pictures: it starts from random noise and refines it step by step into a sequence of arm movements. It is good at learning tasks that can be done in several different valid ways.
+
+=== TERM IN TEXT: black boxes
+EXPLANATION: A black box gives an output without showing how it got there. With a VLA, you type “pour the cereal” and the arm just starts moving; there is no plan to read or change beforehand.
+
+=== TERM IN TEXT: 7 kinds of change
+EXPLANATION: HAMSTER calls these "axes of generalisation": ways the test differs from training.
+Basic: the training setup
+Object and goal: new pairings
+Visual: new colours, lighting or background
+Language: new wording, e.g. "the sweet thing" instead of "the candy"
+Spatial: new positions or relations, e.g. "left bowl"
+Novel object: objects never seen in training
+Multiple: several of these at once
+
+74 tasks were tested across these 7 axes.
+
+=== TERM IN TEXT: trained only on successful demonstrations
+EXPLANATION: This is the usual imitation-learning setup. If every recording shows a perfect grasp, the policy has never seen what to do after a missed grasp, so it gets stuck or repeats the same mistake.
+
+=== TERM IN TEXT: perceived autonomy
+EXPLANATION: Both are questionnaire scores, where higher is better:
+Perceived autonomy (Perceived Autonomy Scale): how much participants felt in control of what the robot did.
+Transparency (TOROS questionnaire): how well they felt they understood what the robot would do and why.
+
+The numbers are averages over all 35 participants.
+
+=== TERM IN TEXT: same controller
+EXPLANATION: The software that turns a target pose into motor commands is shared by the simulated and the real robot. That is what makes the preview trustworthy, since the motion is computed identically.
+
+=== TERM IN TEXT: zero-shot
+EXPLANATION: Zero-shot here means the policy trained only in simulation was run on the real robot without any real-world training. Tested on 5 objects it had never seen, 10 tries each.
+
+=== TERM IN TEXT: Scoring instead of generating
+EXPLANATION: Not free-style, select the most likely sentence-skill match.
+Example, instruction “bring me a coke”: “find a coke” 0.30, “pick up the coke” 0.20, “find a sponge” 0.01. The output can never be a skill the robot does not have.
+
+=== TERM IN TEXT: stopping too early
+EXPLANATION: On long tasks the LLM sometimes picks “done” before the task is finished.
+
+=== TERM IN TEXT: Transporter Network
+EXPLANATION: It could place objects very precisely. But they understood no language and no meaning, so switching from “pack red pens” to “pack blue pens” needed a fresh set of demonstrations.
+
+=== TERM IN TEXT: random exploration
+EXPLANATION: An RL policy starts by trying random movements. For a 10-step task the chance of randomly completing all 10 steps is tiny, so the robot almost never sees a success to learn from. This is the exploration problem.
+
+=== TERM IN TEXT: keyframes
+EXPLANATION: Different names, same thing: keyframe, waypoint, target pose. Each is one important hand position, e.g. "gripper just above the handle".
+
+Sparse: RVT predicts only these few key positions, and a motion planner fills in the movement between them.
+Dense: the policy outputs every small movement itself. Scaling Up's diffusion policy, π0.5's action chunks and ThinkAct's action model all do this.
+
+RACER's future work, "dense waypoints", means switching to the dense kind. That allows more precise control, e.g. how fast to pull a drawer.
+
+=== TERM IN TEXT: joint positions
+EXPLANATION: Also called proprioception: the robot’s own sense of where its arm is, read from sensors in each joint, like knowing where your hand is with your eyes closed.
+
+=== TERM IN TEXT: latent
+EXPLANATION: A latent is an internal vector of numbers that summarises the plan. It is not readable by people, but the action model can use it directly. Compare HAMSTER, where the plan is a path drawn on the image.
+
+=== TERM IN TEXT: 71.5 / 65.1 / 43.8
+EXPLANATION: These are three SimplerEnv settings:
+71.5: Google robot, visual matching (the simulated scene is made to look like the real one)
+65.1: Google robot, variant aggregation (colours, lighting, textures and camera angle are varied to test robustness)
+43.8: WidowX robot, visual matching (the robot used in the Bridge dataset)
+
+=== TERM IN TEXT: verify &amp; retry
+EXPLANATION: Retrying also teaches recovery. Because failed-then-retried attempts end up in the data, the final policy learns to try again when something goes wrong, without any explicit check at deployment.
+
+=== TERM IN TEXT: rewarded when the gripper path it predicts matches
+EXPLANATION: Two rewards: whether the predicted path ends where the demonstration ended, and how similar the whole path’s shape is. This lets it learn without a simulator, using recorded robot and human videos.
+
+=== TERM IN TEXT: grounding-aware training
+EXPLANATION: Grounding here means that what the model says matches what is actually in the image. Grounding-aware training would reward the reasoning model for naming the right objects in the right places, e.g. not calling a red cup "the blue bowl".
+
+The authors only name this as a direction. They don't build it.
+
+=== TERM IN TEXT: Success detection
+EXPLANATION: Every paper needs some way to tell whether the last step worked, and each names it differently:
+Inner Monologue: success detector (a learned classifier, or the simulator's true state)
+SayCan: none, it is open-loop
+PaLM-E: answering "Was the grasp successful?" (tested offline only)
+Scaling Up: an LLM-written Python success function ("verify")
+PSL: stage check, or stop condition
+RACER: the supervisor's failure analysis at every step
+ThinkAct: self-correction from a short video
+SHRIMP: the human watching the simulation preview
+
+Example: after "pick up the coke", the detector sees an empty gripper and adds "Success: False" to the prompt.
+
+=== TERM IN TEXT: YOLO11 object detector
+EXPLANATION: YOLO11 is a fast, widely used object detector from Ultralytics. It draws a box around each object and labels it, e.g. "bowl 0.93". SHRIMP combines the box with depth to get each object's 3D position, then places the object at that position in the simulator.
+
+=== TERM IN TEXT: teleoperated demonstrations
+EXPLANATION: With a VR controller, while everything is recorded. Each recording is one demonstration of how to do the task. Imitation learning then trains the policy to copy these recordings.
+
+=== TERM IN TEXT: negation
+EXPLANATION: Negation means instructions with “not”. Example: “bring me a snack that isn’t an apple”. The LLM often still picks the apple, because the word “apple” raises its score.
+
+=== TERM IN TEXT: hidden simulator values
+EXPLANATION: This is called privileged state: exact information a simulator knows but a real robot does not, such as the exact angle of a drawer joint or whether two objects are touching.
+
+=== TERM IN TEXT: writes out its reasoning
+EXPLANATION: This is called chain of thought. Example: “The strawberry is on the left plate. The drawer is closed, so first open it, then pick the strawberry and place it inside.”
+
+=== TERM IN TEXT: off-domain
+EXPLANATION: Off-domain data is data not collected on the target robot in the target setting. Examples: simulation, videos of other robots, pictures labelled with points. It cannot teach exact motor commands for this robot, but it can teach where the gripper should go, which is all the 2D path needs.
+
+=== TERM IN TEXT: The actor (RVT)
+EXPLANATION: The actor is the part that decides where the robot’s hand goes next. RACER uses RVT (Robotic View Transformer, NVIDIA, CoRL 2023), a policy trained by copying demonstrations.
+
+How RVT works:
+1. The depth cameras’ images are merged into a 3D point cloud: a cloud of coloured dots, one for each visible surface point.
+2. RVT re-renders that cloud as pictures from five virtual cameras (top, front, back, left, right), including angles where no real camera exists.
+3. A transformer reads all five pictures plus the instruction and draws a heatmap on each one, like CLIPort: the brighter a pixel, the more likely the gripper should go there.
+4. The 3D point that is bright in all the views at once becomes the target. RVT also predicts the gripper’s rotation, open or closed, and whether the motion planner must avoid collisions on the way.
+
+It only predicts keyframes, the important moments such as “above the handle”, “gripping the handle”, “drawer pulled out”. The motion planner fills in the movement between them.
+
+Example: the supervisor says “the gripper is 2 cm left of the handle; move right and close the gripper”. RVT outputs the handle position with the gripper closed.
+
+RACER’s changes: CLIP’s text encoder is replaced with T5-11B, a much larger text model, so RVT can read long, detailed instructions. It is also trained on the failure-and-recovery data. Plain RVT, trained only on successes, scored 25% on the real robot vs RACER’s 72.5%.
+
+=== TERM IN TEXT: fixed list of skills
+EXPLANATION: The papers each have a different name for one step of a plan:
+skill (Inner Monologue, SayCan)
+step (PaLM-E)
+subtask (Scaling Up, π0.5)
+stage (PSL)
+instruction (RACER)
+primitive (SHRIMP, and PaLM-E's TAMP executor)
+
+They all mean one short piece of work that the low-level controller can do on its own, e.g. "pick up the sponge".
+
+How they differ: skills and primitives come from a fixed menu. Steps, subtasks and instructions are free text that the planner writes. A PSL stage is a (place, stop condition) pair.
+
+A keyframe (RACER) is something else: one target hand position inside a step.
+
+=== TERM IN TEXT: Domain randomisation
+EXPLANATION: During training in simulation, colours, lighting, textures and object positions are changed randomly in every episode. The policy learns to ignore these differences, so the real world just looks like one more random variation.
+
+=== TERM IN TEXT: classical motion planner
+EXPLANATION: To put a can on the counter, it plans a path that lowers the arm until the can touches the surface, then opens the gripper.
+
+=== TERM IN TEXT: plan success
+EXPLANATION: Plan success means human raters judged the chosen sequence of skills to be correct. Execution success means the robot actually completed the task. The gap between them (84% vs 74%) comes from skills failing while being carried out.
+
+=== TERM IN TEXT: three decoder layers
+EXPLANATION: The decoder is the second half of the network. It scales the image features back up to full image size to make the heatmap.
+
+Element-wise multiplication works like a filter. Example: image features [0.2, 0.9, 0.5] × text vector [1, 0, 1] = [0.2, 0, 0.5]. The feature the sentence doesn't care about (0.9) is switched off.
+
+Doing this at three points lets the sentence steer both rough and fine detail.
+
+=== TERM IN TEXT: frozen CLIP ResNet50
+EXPLANATION: Frozen means the network's weights are not updated during training. It keeps exactly what CLIP learned from internet images.
+
+ResNet50 is a standard 50-layer image network. CLIP comes in a ResNet50 version.
+
+Why freeze it: CLIPort has only about 100 demonstrations per task. Retraining CLIP on so little data would make it forget the meaning of words like "pink" or "yoshi figure". Only the Transporter stream and the layers that join the two streams are trained.
+
+=== TERM IN TEXT: grasp samplers
+EXPLANATION: A grasp sampler proposes many possible ways to hold an object (different positions and angles of the gripper) and picks one at random. Randomness gives the training data variety.
+
+=== TERM IN TEXT: RRT motion planner
+EXPLANATION: RRT (Rapidly-exploring Random Tree) is a classical algorithm that finds a collision-free path for the arm by randomly exploring positions until it connects the start to the goal.
+
+=== TERM IN TEXT: digital twin
+EXPLANATION: A digital twin is a simulated copy of the real set-up: same robot, same table, objects in the same places. Whatever the plan does in the twin should match what the real robot will do.
+
+=== TERM IN TEXT: forgets
+EXPLANATION: This is called catastrophic forgetting: when a language model is trained on new robot data, it can lose its ability to write normal language. The paper shows bigger models lose much less.
+
+=== TERM IN TEXT: stage check
+EXPLANATION: A hand-written rule, for example “the nut is lifted above the table” for a grasp stage. Using these checks gave 100% success vs 69% with a fixed time limit per stage.
+
+=== TERM IN TEXT: dexterous Tesollo hands
+EXPLANATION: Dexterous hands are robot hands with several fingers instead of a simple two-finger gripper, so they can hold a cup handle or tilt a bowl to pour. Tesollo is the company that makes them.
+
+=== TERM IN TEXT: English instruction
+EXPLANATION: Fold the cloth on the table. Push the purple beads into the green square. Pick up all the cherries on the table into the box etc.
+
+=== TERM IN TEXT: primitives
+EXPLANATION: Primitives are small, fixed robot actions with adjustable settings. SHRIMP has six basic ones (home, move_to_pose, grasp, release, tilt_in_hand, wait) and three combined ones (pick, pour, pick_and_place).
+
+=== TERM IN TEXT: RT-1
+EXPLANATION: RT-1 (Robotics Transformer 1) is Google’s earlier learned policy for the kitchen robot.
+
+=== TERM IN TEXT: Reveal detail gradually
+EXPLANATION: In design this is called progressive disclosure: show the simple version first and the detail only when asked.
+
+Example: show "pick(bowl) → pour(bowl, cup)" first, and expand it to move_to_pose, grasp and tilt with their numbers only when the user clicks.
+
+=== TERM IN TEXT: transferred to the real robot
+EXPLANATION: Simulated camera images look different from real ones, so a tool called RetinaGAN repaints simulated images to look real during training.
+
+=== TERM IN TEXT: BC-Z
+EXPLANATION: BC-Z is an earlier Google system for training robot policies by behaviour cloning (copying demonstrations).
+
+=== TERM IN TEXT: VILA-1.5-13B
+EXPLANATION: VILA is NVIDIA's open-source VLM. 13B means 13 billion parameters. HAMSTER fine-tunes it to output the path's points as text, which are then drawn on the image.
+
+In this paper it plays the planner role (see the comment on "The LLM" in Inner Monologue).
+
+=== TERM IN TEXT: Executors
+EXPLANATION: Every paper has a low-level part that turns one step into motor movements. The papers give it different names:
+Inner Monologue: low-level skill policy
+SayCan: skills
+PaLM-E: executor, or low-level policy
+Scaling Up: (distilled) diffusion policy
+PSL: the Learn module, an RL policy, plus a motion planner
+HAMSTER: low-level 3D policy
+RACER: actor
+π0.5: action expert
+ThinkAct: action model
+SHRIMP: primitives run by an inverse-kinematics controller
+
+Your "Skill Policy?" field is always about this part.
+
+Example: input "open the top drawer" plus a camera image. Output: arm movements several times per second until the drawer is open.
+
+=== TERM IN TEXT: 101 instructions
+EXPLANATION: 101 different test commands, split into 7 types: single skills (“let go of the coke can”), abstract nouns (“bring me a fruit”), abstract verbs (“restock the chips”), structured language, different starting states, crowd-sourced phrasing, and long tasks (“I spilled my coke, throw it away and bring me something to clean”).
+
+=== TERM IN TEXT: invents wrong instructions
+EXPLANATION: This is called hallucination: the VLM states something that is not true in the image, for example saying the gripper is holding the cup when it is not.
+
+=== TERM IN TEXT: plans the next step from what it now sees
+EXPLANATION: This is closed-loop re-planning. In a demo, a person knocks the chips out of the robot’s gripper back into the drawer. PaLM-E sees the new image and plans “pick up the chips” again instead of carrying on with an empty gripper.
+
+=== TERM IN TEXT: Franka arm
+EXPLANATION: Franka (Panda) is a common research robot arm with 7 joints and a two-finger gripper. RACER, HAMSTER and SHRIMP all use one. SHRIMP replaces the gripper with multi-fingered hands.
+
+=== TERM IN TEXT: VLA like CLIP
+EXPLANATION: It knows what a “yoshi figure” or “the colour pink” looks like, from internet images and captions. But they have no idea where exactly to put a gripper.
+
+=== TERM IN TEXT: OK-VQA
+EXPLANATION: OK-VQA is a standard test of answering questions about images that need outside knowledge. Example: a photo of a fire hydrant with the question “What is this used for?”.
+
+=== TERM IN TEXT: goal images
+EXPLANATION: Picture of something done
+
+=== TERM IN TEXT: End-to-end
+EXPLANATION: End-to-end means one network goes directly from input (image and instruction) to output (motor action), with no explicit plan in between. It is simple, but there is nowhere for step-by-step reasoning to happen.
+
